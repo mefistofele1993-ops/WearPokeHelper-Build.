@@ -1,0 +1,41 @@
+name: Build WearPokeHelper APK
+on:
+  push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout original WearPokeHelper source
+        uses: actions/checkout@v4
+        with:
+          repository: chrisdfennell/WearPokeHelper
+          ref: c156e7e46b1b3221cc079d23354f800cf3200047
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Assemble debug APK
+        run: bash ./gradlew --no-daemon :app:assembleDebug
+      - name: Verify and stage APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p output
+          cp "$APK" output/WearPokeHelper-PixelWatch.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WearPokeHelper-PixelWatch
+          path: output/WearPokeHelper-PixelWatch.apk
+          if-no-files-found: error
+          retention-days: 7
